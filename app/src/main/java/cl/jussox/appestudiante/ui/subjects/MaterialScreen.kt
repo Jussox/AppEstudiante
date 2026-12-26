@@ -1,0 +1,107 @@
+package cl.jussox.appestudiante.ui.subjects
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.jussox.appestudiante.data.local.AppDatabase
+import cl.jussox.appestudiante.data.local.entity.StudyNoteEntity
+import cl.jussox.appestudiante.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+@Composable
+fun MaterialScreen(subjectId:Long){
+ val context= LocalContext.current
+ val dao= remember{AppDatabase.getInstance(context).materialDao()}
+ val vm:MaterialViewModel= viewModel(key="material-$subjectId",factory=MaterialViewModelFactory(subjectId,dao))
+ val files by vm.files.collectAsState()
+ val notes by vm.notes.collectAsState()
+ var tab by remember{mutableIntStateOf(0)}
+ var editing by remember{mutableStateOf<StudyNoteEntity?>(null)}
+ var showEditor by remember{mutableStateOf(false)}
+ var deletingFile by remember{mutableStateOf<cl.jussox.appestudiante.data.local.entity.MaterialFileEntity?>(null)}
+ var deletingNote by remember{mutableStateOf<StudyNoteEntity?>(null)}
+ val picker= rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri:Uri? ->
+  uri?.let { picked ->
+   try{context.contentResolver.takePersistableUriPermission(picked,Intent.FLAG_GRANT_READ_URI_PERMISSION)}catch(_:Exception){}
+   val name= runCatching{context.contentResolver.query(picked,null,null,null,null)?.use{c->if(c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null}}.getOrNull() ?: "Archivo adjunto"
+   val mime=context.contentResolver.getType(picked) ?: "application/octet-stream"
+   vm.addFile(name,mime,picked.toString())
+  }
+ }
+ Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Text("Material de la asignatura",color=AppText,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+  Text("Guarda tus archivos y organiza tus apuntes por unidad. Todo queda asociado a este ramo.",color=AppMuted)
+  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   FilterChip(selected=tab==0,onClick={tab=0},label={Text("Documentos")},leadingIcon={Icon(Icons.Default.FolderOpen,null)})
+   FilterChip(selected=tab==1,onClick={tab=1},label={Text("Apuntes")},leadingIcon={Icon(Icons.Default.MenuBook,null)})
+  }
+  if(tab==0){
+   Button(onClick={picker.launch(arrayOf("*/*"))},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=AppLilac)){Icon(Icons.Default.FolderOpen,null);Spacer(Modifier.width(8.dp));Text("Agregar documento o foto")}
+   Text("Puedes adjuntar PDF, Word, PowerPoint, Excel, imágenes y otros archivos.",color=AppMuted,style=MaterialTheme.typography.bodySmall)
+   if(files.isEmpty()) EmptyMaterial("Todavía no hay documentos. Agrega archivos desde tu dispositivo.")
+   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=100.dp)){
+    items(files,key={it.id}){file->
+     Card(colors=CardDefaults.cardColors(containerColor=AppSurface),shape=RoundedCornerShape(16.dp)){
+      Row(Modifier.fillMaxWidth().padding(12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       Icon(Icons.Default.Description,null,tint=AppLilac)
+       Column(Modifier.weight(1f)){Text(file.name,color=AppText,fontWeight=FontWeight.SemiBold);Text(file.mimeType.substringAfterLast('/'),color=AppMuted,style=MaterialTheme.typography.bodySmall)}
+       IconButton(onClick={runCatching{context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(file.uri),file.mimeType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))}.onFailure{android.widget.Toast.makeText(context,"No se pudo abrir el archivo",android.widget.Toast.LENGTH_SHORT).show()}){Icon(Icons.Default.OpenInNew,"Abrir",tint=AppLilac)}
+       IconButton(onClick={deletingFile=file}){Icon(Icons.Default.DeleteOutline,"Eliminar",tint=AppMuted)}
+      }
+     }
+    }
+   }
+  }else{
+   Button(onClick={editing=null;showEditor=true},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=AppLilac)){Text("+ Nuevo apunte")}
+   if(notes.isEmpty()) EmptyMaterial("Todavía no hay apuntes. Puedes crear uno y asignarlo a una unidad.")
+   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=100.dp)){
+    items(notes,key={it.id}){note->
+     Card(colors=CardDefaults.cardColors(containerColor=AppSurface),shape=RoundedCornerShape(16.dp)){
+      Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+       Column(Modifier.weight(1f)){Text(note.unit.ifBlank{"Sin unidad"},color=AppLilac,style=MaterialTheme.typography.labelMedium);Text(note.title,color=AppText,fontWeight=FontWeight.Bold);Text(note.content,color=AppMuted,maxLines=3)}
+       Column{TextButton(onClick={editing=note;showEditor=true}){Text("Editar")};IconButton(onClick={deletingNote=note}){Icon(Icons.Default.DeleteOutline,"Eliminar",tint=AppMuted)}}
+      }
+     }
+    }
+   }
+  }
+ }
+ if(showEditor) NoteEditorDialog(editing,{showEditor=false;editing=null}){unit,title,body->
+  vm.saveNote(StudyNoteEntity(id=editing?.id?:0,subjectId=subjectId,unit=unit,title=title,content=body))
+  showEditor=false;editing=null
+ }
+ deletingFile?.let{f->AlertDialog(onDismissRequest={deletingFile=null},title={Text("Eliminar documento")},text={Text("Se quitará de esta lista. El archivo original no se borrará del teléfono.")},confirmButton={TextButton(onClick={vm.deleteFile(f);deletingFile=null}){Text("Eliminar")}},dismissButton={TextButton(onClick={deletingFile=null}){Text("Cancelar")}})}
+ deletingNote?.let{n->AlertDialog(onDismissRequest={deletingNote=null},title={Text("Eliminar apunte")},text={Text("¿Quieres eliminar este apunte?")},confirmButton={TextButton(onClick={vm.deleteNote(n);deletingNote=null}){Text("Eliminar")}},dismissButton={TextButton(onClick={deletingNote=null}){Text("Cancelar")}})}
+}
+@Composable private fun EmptyMaterial(message:String){Card(colors=CardDefaults.cardColors(containerColor=AppSurface),shape=RoundedCornerShape(16.dp)){Text(message,Modifier.padding(18.dp),color=AppMuted)}}
+@Composable private fun NoteEditorDialog(initial:StudyNoteEntity?,onDismiss:()->Unit,onSave:(String,String,String)->Unit){
+ var unit by remember(initial){mutableStateOf(initial?.unit.orEmpty())}
+ var title by remember(initial){mutableStateOf(initial?.title.orEmpty())}
+ var body by remember(initial){mutableStateOf(initial?.content.orEmpty())}
+ AlertDialog(onDismissRequest=onDismiss,title={Text(if(initial==null)"Nuevo apunte" else "Editar apunte")},text={
+  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(unit,{unit=it},label={Text("Unidad o tema")},singleLine=true)
+   OutlinedTextField(title,{title=it},label={Text("Título")},singleLine=true)
+   OutlinedTextField(body,{body=it},label={Text("Contenido")},minLines=5)
+  }
+ },confirmButton={Button(enabled=title.isNotBlank(),onClick={onSave(unit.trim(),title.trim(),body.trim())},colors=ButtonDefaults.buttonColors(containerColor=AppLilac)){Text("Guardar")}},dismissButton={TextButton(onClick=onDismiss){Text("Cancelar")}})
+}

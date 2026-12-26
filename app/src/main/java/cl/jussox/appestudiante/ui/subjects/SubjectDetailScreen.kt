@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import cl.jussox.appestudiante.domain.model.Subject
 import cl.jussox.appestudiante.ui.subjects.GradesScreen
 import cl.jussox.appestudiante.ui.subjects.AttendanceScreen
+import cl.jussox.appestudiante.ui.subjects.MaterialScreen
 import cl.jussox.appestudiante.ui.theme.AppBackground
 import cl.jussox.appestudiante.ui.theme.AppLilac
 import cl.jussox.appestudiante.ui.theme.AppMuted
@@ -87,7 +88,7 @@ fun SubjectDetailScreen(subject: Subject, contentPadding: PaddingValues, onBack:
                 0 -> SubjectOverview(subject)
                 1 -> GradesScreen(subject.id)
                 2 -> AttendanceScreen(subject.id)
-                else -> FeaturePlaceholder("Material y apuntes", "Aquí podrás guardar documentos, archivos, fotos y apuntes organizados por unidades.", Icons.Default.Description)
+                else -> MaterialScreen(subject.id)
             }
         }
     }
