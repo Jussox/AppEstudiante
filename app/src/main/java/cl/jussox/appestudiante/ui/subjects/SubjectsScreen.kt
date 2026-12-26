@@ -1,5 +1,6 @@
 package cl.jussox.appestudiante.ui.subjects
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,7 +57,7 @@ import cl.jussox.appestudiante.ui.theme.AppSurface
 import cl.jussox.appestudiante.ui.theme.AppText
 
 @Composable
-fun SubjectsScreen(contentPadding: PaddingValues) {
+fun SubjectsScreen(contentPadding: PaddingValues, onOpenSubject: (Subject) -> Unit = {}) {
     val context = LocalContext.current
     val dao = remember { AppDatabase.getInstance(context).subjectDao() }
     val repository = remember(dao) { SubjectRepositoryImpl(dao) }
@@ -82,10 +83,10 @@ fun SubjectsScreen(contentPadding: PaddingValues) {
             if (subjects.isEmpty()) {
                 EmptyStateCard("Todavía no tienes asignaturas", "Presiona el botón + para agregar tu primer ramo.", Icons.Default.MenuBook)
             } else {
-                Text("Tus ramos (${subjects.size})", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                Text("Tus ramos (${subjects.size})", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = AppText)
                 LazyColumn(contentPadding = PaddingValues(bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(subjects, key = { it.id }) { subject ->
-                        SubjectCard(subject, { editing = subject; showForm = true }, { deleting = subject })
+                        SubjectCard(subject, { editing = subject; showForm = true }, { deleting = subject }, { onOpenSubject(subject) })
                     }
                 }
             }
@@ -104,8 +105,12 @@ fun SubjectsScreen(contentPadding: PaddingValues) {
 }
 
 @Composable
-private fun SubjectCard(subject: Subject, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+private fun SubjectCard(subject: Subject, onEdit: () -> Unit, onDelete: () -> Unit, onOpen: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = AppSurface)
+    ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(subject.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = AppText)
@@ -113,6 +118,8 @@ private fun SubjectCard(subject: Subject, onEdit: () -> Unit, onDelete: () -> Un
                 if (details.isNotEmpty()) { Spacer(Modifier.height(4.dp)); Text(details.joinToString(" · "), color = AppMuted, fontSize = 12.sp) }
                 if (subject.professor.isNotBlank()) Text("Profesor: ${subject.professor}", color = AppMuted, fontSize = 12.sp)
                 if (subject.schedule.isNotBlank()) Text(subject.schedule, color = AppMuted, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Abrir asignatura  →", color = AppLilac, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Editar", tint = AppLilac) }
             IconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, contentDescription = "Eliminar", tint = AppMuted) }
