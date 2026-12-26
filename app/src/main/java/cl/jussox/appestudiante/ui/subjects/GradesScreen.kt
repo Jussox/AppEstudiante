@@ -80,6 +80,8 @@ fun GradesScreen(subjectId: Long) {
     val weightedPoints = graded.sumOf { it.grade!! * it.weight }
     val currentAverage = if (completedWeight > 0.0) weightedPoints / completedWeight else null
     val remainingWeight = (100.0 - completedWeight).coerceAtLeast(0.0)
+    val pendingEvaluations = evaluations.filter { it.grade == null }
+    val onlyPendingIsExam = pendingEvaluations.size == 1 && pendingEvaluations.first().name.contains("examen", ignoreCase = true)
     val target = targetText.replace(",", ".").toDoubleOrNull()
     val required = if (target != null && remainingWeight > 0.0001) (target * 100.0 - weightedPoints) / remainingWeight else null
 
@@ -137,7 +139,11 @@ fun GradesScreen(subjectId: Long) {
                             target == null || target !in 1.0..7.0 -> Text("Ingresa una nota objetivo entre 1,0 y 7,0.", color = AppMuted)
                             required != null && required > 7.0 -> Text("Necesitarías ${formatGrade(required)} de promedio en lo pendiente. No alcanza con la escala máxima de 7,0.", color = AppMuted)
                             required != null && required < 1.0 -> Text("Ya tienes el objetivo asegurado, incluso con un 1,0 en lo pendiente.", color = AppLilac)
-                            else -> Text("Necesitas aproximadamente ${formatGrade(required ?: 0.0)} de promedio en el ${formatNumber(remainingWeight)}% pendiente.", color = AppLilac, fontWeight = FontWeight.SemiBold)
+                            else -> Text(
+                                if (onlyPendingIsExam) "Para alcanzar la nota ${formatGrade(target ?: 4.0)}, necesitas ${formatGrade(required ?: 0.0)} en el examen."
+                                else "Necesitas aproximadamente ${formatGrade(required ?: 0.0)} de promedio en el ${formatNumber(remainingWeight)}% pendiente.",
+                                color = AppLilac, fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
