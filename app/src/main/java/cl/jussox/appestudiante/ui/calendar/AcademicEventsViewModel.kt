@@ -11,7 +11,19 @@ import kotlinx.coroutines.launch
 
 class AcademicEventsViewModel(private val dao: AcademicEventDao) : ViewModel() {
     val events = dao.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    fun save(event: AcademicEventEntity) { viewModelScope.launch { if (event.id == 0L) dao.insert(event) else dao.update(event) } }
+
+    fun save(event: AcademicEventEntity, onSaved: (AcademicEventEntity) -> Unit = {}) {
+        viewModelScope.launch {
+            val saved = if (event.id == 0L) {
+                event.copy(id = dao.insert(event))
+            } else {
+                dao.update(event)
+                event
+            }
+            onSaved(saved)
+        }
+    }
+
     fun delete(event: AcademicEventEntity) { viewModelScope.launch { dao.delete(event) } }
 }
 
