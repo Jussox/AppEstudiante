@@ -21,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import java.io.File
+import java.util.UUID
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.jussox.appestudiante.data.local.AppDatabase
 import cl.jussox.appestudiante.data.local.entity.MaterialFileEntity
@@ -45,16 +48,21 @@ fun MaterialScreen(subjectId: Long) {
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { picked ->
-            try {
-                context.contentResolver.takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) { }
-            val name = runCatching {
-                context.contentResolver.query(picked, null, null, null, null)?.use { cursor ->
+            runCatching {
+                val name = context.contentResolver.query(picked, null, null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
-                }
-            }.getOrNull() ?: "Archivo adjunto"
-            val mime = context.contentResolver.getType(picked) ?: "application/octet-stream"
-            vm.addFile(name, mime, picked.toString())
+                } ?: "Archivo adjunto"
+                val mime = context.contentResolver.getType(picked) ?: "application/octet-stream"
+                val extension = name.substringAfterLast('.', "").takeIf { it.isNotBlank() }?.let { ".$it" } ?: ""
+                val directory = File(context.filesDir, "materials").apply { mkdirs() }
+                val destination = File(directory, UUID.randomUUID().toString() + extension)
+                val input = context.contentResolver.openInputStream(picked)
+                    ?: throw IllegalStateException("No se pudo leer el archivo seleccionado")
+                input.use { source -> destination.outputStream().use { target -> source.copyTo(target) } }
+                vm.addFile(name, mime, destination.absolutePath)
+            }.onFailure {
+                android.widget.Toast.makeText(context, "No se pudo guardar una copia del archivo", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -89,12 +97,19 @@ fun MaterialScreen(subjectId: Long) {
                             }
                             IconButton(onClick = {
                                 runCatching {
+                                    val storedFile = File(file.uri)
+                                    check(storedFile.exists()) { "El archivo ya no está disponible" }
+                                    val contentUri = FileProvider.getUriForFile(
+                                        context,
+                                        context.packageName + ".fileprovider",
+                                        storedFile
+                                    )
                                     context.startActivity(
-                                        Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(file.uri), file.mimeType)
+                                        Intent(Intent.ACTION_VIEW).setDataAndType(contentUri, file.mimeType)
                                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     )
                                 }.onFailure {
-                                    android.widget.Toast.makeText(context, "No se pudo abrir el archivo", android.widget.Toast.LENGTH_SHORT).show()
+                                    android.widget.Toast.makeText(context, "No se pudo abrir el archivo. Comprueba que tengas una aplicación compatible.", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }) { Icon(Icons.Default.OpenInNew, "Abrir", tint = AppLilac) }
                             IconButton(onClick = { deletingFile = file }) {
@@ -149,9 +164,9 @@ fun MaterialScreen(subjectId: Long) {
         AlertDialog(
             onDismissRequest = { deletingFile = null },
             title = { Text("Eliminar documento") },
-            text = { Text("Se quitará de esta lista. El archivo original no se borrará del teléfono.") },
+            text = { Text("Se eliminará la copia guardada en AppEstudiante. El archivo original del teléfono no se modificará.") },
             confirmButton = {
-                TextButton(onClick = { vm.deleteFile(file); deletingFile = null }) { Text("Eliminar") }
+                TextButton(onClick = { File(file.uri).delete(); vm.deleteFile(file); deletingFile = null }) { Text("Eliminar") }
             },
             dismissButton = { TextButton(onClick = { deletingFile = null }) { Text("Cancelar") } }
         )
