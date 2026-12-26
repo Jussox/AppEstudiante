@@ -17,13 +17,16 @@ import cl.jussox.appestudiante.data.local.entity.SubjectEntity
 import cl.jussox.appestudiante.data.local.entity.MaterialFileEntity
 import cl.jussox.appestudiante.data.local.entity.StudyNoteEntity
 import cl.jussox.appestudiante.data.local.dao.MaterialDao
-@Database(entities = [SubjectEntity::class, EvaluationEntity::class, ExamSettingsEntity::class, AttendanceRecordEntity::class, AttendanceConfigEntity::class, MaterialFileEntity::class, StudyNoteEntity::class], version = 5, exportSchema = false)
+import cl.jussox.appestudiante.data.local.dao.AcademicEventDao
+import cl.jussox.appestudiante.data.local.entity.AcademicEventEntity
+@Database(entities = [SubjectEntity::class, EvaluationEntity::class, ExamSettingsEntity::class, AttendanceRecordEntity::class, AttendanceConfigEntity::class, MaterialFileEntity::class, StudyNoteEntity::class, AcademicEventEntity::class], version = 6, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
  abstract fun subjectDao(): SubjectDao
  abstract fun evaluationDao(): EvaluationDao
  abstract fun examSettingsDao(): ExamSettingsDao
  abstract fun attendanceDao(): AttendanceDao
  abstract fun materialDao(): MaterialDao
+ abstract fun academicEventDao(): AcademicEventDao
  companion object {
   @Volatile private var INSTANCE: AppDatabase? = null
   private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -52,8 +55,15 @@ abstract class AppDatabase : RoomDatabase() {
     db.execSQL("CREATE INDEX IF NOT EXISTS index_study_notes_subjectId ON study_notes(subjectId)")
    }
   }
+  private val MIGRATION_5_6 = object : Migration(5, 6) {
+   override fun migrate(db: SupportSQLiteDatabase) {
+    db.execSQL("CREATE TABLE IF NOT EXISTS academic_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL, subjectId INTEGER, date TEXT NOT NULL, time TEXT NOT NULL, notes TEXT NOT NULL, FOREIGN KEY(subjectId) REFERENCES subjects(id) ON UPDATE NO ACTION ON DELETE SET NULL)")
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_academic_events_subjectId ON academic_events(subjectId)")
+    db.execSQL("CREATE INDEX IF NOT EXISTS index_academic_events_date ON academic_events(date)")
+   }
+  }
   fun getInstance(context: Context): AppDatabase = INSTANCE ?: synchronized(this) {
-   INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "app_estudiante.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { INSTANCE = it }
+   INSTANCE ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "app_estudiante.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { INSTANCE = it }
   }
  }
 }
