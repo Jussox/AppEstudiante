@@ -28,6 +28,7 @@ import cl.jussox.appestudiante.data.local.AppDatabase
 import cl.jussox.appestudiante.data.local.entity.AcademicEventEntity
 import cl.jussox.appestudiante.data.local.entity.SubjectEntity
 import cl.jussox.appestudiante.ui.theme.*
+import cl.jussox.appestudiante.notifications.ReminderNotificationScheduler
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -131,6 +132,7 @@ fun CalendarScreen(contentPadding: PaddingValues) {
     if (showEditor) {
         EventEditorDialog(editing, subjects, selectedDate, { showEditor = false; editing = null }) { event ->
             vm.save(event)
+            ReminderNotificationScheduler.schedule(context, event)
             selectedDate = LocalDate.parse(event.date)
             month = YearMonth.from(selectedDate)
             showEditor = false
@@ -140,7 +142,7 @@ fun CalendarScreen(contentPadding: PaddingValues) {
     deleting?.let { event ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Eliminar actividad") },
             text = { Text("¿Quieres eliminar " + event.title + "?") },
-            confirmButton = { TextButton(onClick = { vm.delete(event); deleting = null }) { Text("Eliminar") } },
+            confirmButton = { TextButton(onClick = { vm.delete(event); ReminderNotificationScheduler.cancel(context, event.id); deleting = null }) { Text("Eliminar") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } })
     }
 }
