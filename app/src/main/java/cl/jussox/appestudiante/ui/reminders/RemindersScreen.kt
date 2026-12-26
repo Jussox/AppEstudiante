@@ -92,8 +92,7 @@ fun RemindersScreen(contentPadding: PaddingValues) {
     }
     if (showEditor) {
         ReminderEditorDialog(editing, subjects, { showEditor = false; editing = null }) { reminder ->
-            vm.save(reminder)
-            ReminderNotificationScheduler.schedule(context, reminder)
+            vm.save(reminder) { savedReminder -> ReminderNotificationScheduler.schedule(context, savedReminder) }
             showEditor = false
             editing = null
         }
