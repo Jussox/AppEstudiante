@@ -12,6 +12,12 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import cl.jussox.appestudiante.notifications.ReminderNotificationScheduler
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,6 +37,13 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun RemindersScreen(contentPadding: PaddingValues) {
     val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        ReminderNotificationScheduler.createChannel(context)
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     val database = remember { AppDatabase.getInstance(context) }
     val vm: AcademicEventsViewModel = viewModel(factory = AcademicEventsViewModelFactory(database.academicEventDao()))
     val events by vm.events.collectAsState()
@@ -80,6 +93,7 @@ fun RemindersScreen(contentPadding: PaddingValues) {
     if (showEditor) {
         ReminderEditorDialog(editing, subjects, { showEditor = false; editing = null }) { reminder ->
             vm.save(reminder)
+            ReminderNotificationScheduler.schedule(context, reminder)
             showEditor = false
             editing = null
         }
@@ -87,7 +101,7 @@ fun RemindersScreen(contentPadding: PaddingValues) {
     deleting?.let { reminder ->
         AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Eliminar recordatorio") },
             text = { Text("¿Quieres eliminar " + reminder.title + "?") },
-            confirmButton = { TextButton(onClick = { vm.delete(reminder); deleting = null }) { Text("Eliminar") } },
+            confirmButton = { TextButton(onClick = { vm.delete(reminder); ReminderNotificationScheduler.cancel(context, reminder.id); deleting = null }) { Text("Eliminar") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } })
     }
 }
