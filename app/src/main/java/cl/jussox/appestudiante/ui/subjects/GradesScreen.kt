@@ -69,6 +69,7 @@ fun GradesScreen(subjectId: Long) {
     val vm: EvaluationsViewModel = viewModel(key = "grades-$subjectId", factory = factory)
     val evaluations by vm.evaluations.collectAsState()
     var showForm by remember { mutableStateOf(false) }
+    var presetEvaluationName by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Evaluation?>(null) }
     var deleting by remember { mutableStateOf<Evaluation?>(null) }
     var targetText by remember { mutableStateOf("4,0") }
@@ -142,8 +143,15 @@ fun GradesScreen(subjectId: Long) {
                 }
             }
             item {
-                Text("Evaluaciones (${evaluations.size})", color = AppText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                if (evaluations.isEmpty()) Text("Presiona + para agregar tu primera evaluación.", color = AppMuted, fontSize = 13.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Evaluaciones (${evaluations.size})", color = AppText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Puedes agregar un examen, presentación, entrega o cualquier otra evaluación. Todas comparten la ponderación final del 100%.", color = AppMuted, fontSize = 12.sp)
+                    Button(
+                        onClick = { editing = null; presetEvaluationName = "Examen"; showForm = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = AppLilac)
+                    ) { Text("＋ Agregar examen") }
+                    if (evaluations.isEmpty()) Text("O presiona + para agregar otra evaluación.", color = AppMuted, fontSize = 13.sp)
+                }
             }
             items(evaluations, key = { it.id }) { evaluation ->
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
@@ -167,8 +175,9 @@ fun GradesScreen(subjectId: Long) {
             initial = editing,
             subjectId = subjectId,
             existingWeight = totalWeight - (editing?.weight ?: 0.0),
-            onDismiss = { showForm = false; editing = null },
-            onSave = { vm.save(it); showForm = false; editing = null }
+            initialName = presetEvaluationName,
+            onDismiss = { showForm = false; editing = null; presetEvaluationName = "" },
+            onSave = { vm.save(it); showForm = false; editing = null; presetEvaluationName = "" }
         )
     }
     deleting?.let { evaluation ->
@@ -195,10 +204,11 @@ private fun EvaluationFormDialog(
     initial: Evaluation?,
     subjectId: Long,
     existingWeight: Double,
+    initialName: String = "",
     onDismiss: () -> Unit,
     onSave: (Evaluation) -> Unit
 ) {
-    var name by remember(initial) { mutableStateOf(initial?.name.orEmpty()) }
+    var name by remember(initial, initialName) { mutableStateOf(initial?.name ?: initialName) }
     var weightText by remember(initial) { mutableStateOf(initial?.weight?.toString()?.replace(".", ",").orEmpty()) }
     var gradeText by remember(initial) { mutableStateOf(initial?.grade?.toString()?.replace(".", ",").orEmpty()) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
