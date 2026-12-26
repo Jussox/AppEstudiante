@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -35,7 +36,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun RemindersScreen(contentPadding: PaddingValues) {
+fun RemindersScreen(contentPadding: PaddingValues, onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
@@ -54,7 +55,7 @@ fun RemindersScreen(contentPadding: PaddingValues) {
     val today = LocalDate.now().toString()
     val reminders = events.filter { it.type == "Recordatorio" && it.date >= today }
     Column(Modifier.fillMaxSize().padding(contentPadding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Avisos", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = AppText)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver", tint = AppLilac) }\n            Text("Recordatorios", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = AppText)\n        }
         Text("Crea y administra tus recordatorios.", color = AppMuted)
         Button(onClick = { editing = null; showEditor = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = AppLilac)) {
             Icon(Icons.Default.Add, contentDescription = null)
