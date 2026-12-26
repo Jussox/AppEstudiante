@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 interface AcademicEventDao {
     @Query("SELECT * FROM academic_events ORDER BY date ASC, time ASC")
     fun observeAll(): Flow<List<AcademicEventEntity>>
-    @Insert suspend fun insert(event: AcademicEventEntity)
+    @Insert suspend fun insert(event: AcademicEventEntity): Long
     @Update suspend fun update(event: AcademicEventEntity)
     @Delete suspend fun delete(event: AcademicEventEntity)
 }
