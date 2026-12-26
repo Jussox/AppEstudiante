@@ -42,7 +42,6 @@ import cl.jussox.appestudiante.data.local.entity.SubjectEntity
 import cl.jussox.appestudiante.ui.components.EmptyStateCard
 import cl.jussox.appestudiante.ui.components.SectionHeading
 import cl.jussox.appestudiante.ui.components.SummaryTile
-import cl.jussox.appestudiante.ui.theme.AppBackground
 import cl.jussox.appestudiante.ui.theme.AppLilac
 import cl.jussox.appestudiante.ui.theme.AppMuted
 import cl.jussox.appestudiante.ui.theme.AppSurface
@@ -64,10 +63,16 @@ fun HomeScreen(
     val subjects by database.subjectDao().observeAll().collectAsState(initial = emptyList())
     val events by database.academicEventDao().observeAll().collectAsState(initial = emptyList())
     val today = LocalDate.now()
-    val upcoming = events.filter { runCatching { LocalDate.parse(it.date).isAfter(today) || LocalDate.parse(it.date).isEqual(today) }.getOrDefault(false) }
-        .sortedWith(compareBy<AcademicEventEntity> { it.date }.thenBy { it.time })
+    val upcoming = events.filter {
+        runCatching {
+            LocalDate.parse(it.date).isAfter(today) || LocalDate.parse(it.date).isEqual(today)
+        }.getOrDefault(false)
+    }.sortedWith(compareBy<AcademicEventEntity> { it.date }.thenBy { it.time })
     val tests = upcoming.count { it.type.equals("Prueba", true) }
-    val deliveries = upcoming.count { it.type.equals("Entrega", true) || it.type.equals("Trabajo", true) || it.type.equals("Presentación", true) }
+    val deliveries = upcoming.count {
+        it.type.equals("Entrega", true) || it.type.equals("Trabajo", true) ||
+            it.type.equals("Presentación", true)
+    }
     val reminders = upcoming.count { it.type.equals("Recordatorio", true) }
     val formatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale("es", "CL"))
 
@@ -98,13 +103,21 @@ fun HomeScreen(
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onOpenCalendar),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 SectionHeading("Próximos eventos", "Ver calendario")
-                Box(Modifier.matchParentSize().clickable(onClick = onOpenCalendar))
             }
         }
         if (upcoming.isEmpty()) {
-            item { EmptyStateCard("Todo tranquilo por ahora", "Cuando agregues pruebas, entregas y recordatorios aparecerán aquí.", Icons.Default.CalendarMonth) }
+            item {
+                EmptyStateCard(
+                    "Todo tranquilo por ahora",
+                    "Cuando agregues pruebas, entregas y recordatorios aparecerán aquí.",
+                    Icons.Default.CalendarMonth
+                )
+            }
         } else {
             items(upcoming.take(5), key = { "home-event-${it.id}" }) { event ->
                 val subject = subjects.firstOrNull { it.id == event.subjectId }?.name ?: "Sin asignatura"
@@ -112,18 +125,33 @@ fun HomeScreen(
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onOpenSubjects), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onOpenSubjects),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 SectionHeading("Mis asignaturas", "Ver todas")
             }
         }
         if (subjects.isEmpty()) {
-            item { EmptyStateCard("Todavía no tienes asignaturas", "Agrega tus ramos para organizar notas, asistencia y material.", Icons.Default.MenuBook) }
+            item {
+                EmptyStateCard(
+                    "Todavía no tienes asignaturas",
+                    "Agrega tus ramos para organizar notas, asistencia y material.",
+                    Icons.Default.MenuBook
+                )
+            }
         } else {
             items(subjects.take(5), key = { "home-subject-${it.id}" }) { subject ->
                 SubjectSummaryCard(subject)
             }
             if (subjects.size > 5) {
-                item { Text("Y ${subjects.size - 5} asignatura(s) más · Ver todas", color = AppLilac, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSubjects).padding(8.dp)) }
+                item {
+                    Text(
+                        "Y ${subjects.size - 5} asignatura(s) más · Ver todas",
+                        color = AppLilac,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSubjects).padding(8.dp)
+                    )
+                }
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
@@ -134,9 +162,17 @@ fun HomeScreen(
 private fun UpcomingEventCard(event: AcademicEventEntity, subject: String, formatter: DateTimeFormatter) {
     val dateLabel = runCatching { LocalDate.parse(event.date).format(formatter) }.getOrDefault(event.date)
     Card(colors = CardDefaults.cardColors(containerColor = AppSurface), shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Box(Modifier.size(42.dp).background(AppSurfaceAlt, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(if (event.type == "Recordatorio") Icons.Default.Notifications else Icons.Default.EventAvailable, null, tint = AppLilac)
+                Icon(
+                    if (event.type == "Recordatorio") Icons.Default.Notifications else Icons.Default.EventAvailable,
+                    null,
+                    tint = AppLilac
+                )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(event.title, color = AppText, fontWeight = FontWeight.SemiBold)
@@ -153,13 +189,21 @@ private fun UpcomingEventCard(event: AcademicEventEntity, subject: String, forma
 @Composable
 private fun SubjectSummaryCard(subject: SubjectEntity) {
     Card(colors = CardDefaults.cardColors(containerColor = AppSurface), shape = RoundedCornerShape(16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Box(Modifier.size(40.dp).background(AppSurfaceAlt, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.MenuBook, null, tint = AppLilac)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(subject.name, color = AppText, fontWeight = FontWeight.SemiBold)
-                Text(listOf(subject.code, subject.section).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Asignatura" }, color = AppMuted, fontSize = 12.sp)
+                Text(
+                    listOf(subject.code, subject.section).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Asignatura" },
+                    color = AppMuted,
+                    fontSize = 12.sp
+                )
             }
         }
     }
