@@ -131,8 +131,7 @@ fun CalendarScreen(contentPadding: PaddingValues) {
     }
     if (showEditor) {
         EventEditorDialog(editing, subjects, selectedDate, { showEditor = false; editing = null }) { event ->
-            vm.save(event)
-            ReminderNotificationScheduler.schedule(context, event)
+            vm.save(event) { savedEvent -> ReminderNotificationScheduler.schedule(context, savedEvent) }
             selectedDate = LocalDate.parse(event.date)
             month = YearMonth.from(selectedDate)
             showEditor = false
