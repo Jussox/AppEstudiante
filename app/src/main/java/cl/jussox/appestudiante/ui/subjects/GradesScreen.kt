@@ -131,41 +131,13 @@ fun GradesScreen(subjectId: Long) {
                 }
             }
             item {
-                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Calculadora de nota final", color = AppText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        OutlinedTextField(
-                            value = targetText,
-                            onValueChange = { targetText = it },
-                            label = { Text("Nota objetivo para aprobar") },
-                            supportingText = { Text("Nota mínima predeterminada: 4,0. Puedes cambiarla para simular.") },
-                            singleLine = true
-                        )
-                        when {
-                            totalWeight > 100.0001 -> Text("Ajusta las ponderaciones para poder calcular.", color = AppMuted)
-                            remainingWeight <= 0.0001 -> Text("Promedio del ramo: ${currentAverage?.let { formatGrade(it) } ?: "—"}. El examen se calcula por separado abajo.", color = AppLilac)
-                            target == null || target !in 1.0..7.0 -> Text("Ingresa una nota objetivo entre 1,0 y 7,0.", color = AppMuted)
-                            required != null && required > 7.0 -> Text("Necesitarías ${formatGrade(required)} de promedio en lo pendiente. No alcanza con la escala máxima de 7,0.", color = AppMuted)
-                            required != null && required < 1.0 -> Text("Ya tienes el objetivo asegurado, incluso con un 1,0 en lo pendiente.", color = AppLilac)
-                            else -> Text(
-                                "Necesitas aproximadamente ${formatGrade(required ?: 0.0)} de promedio en el ${formatNumber(remainingWeight)}% de evaluaciones pendientes.",
-                                color = AppLilac, fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-                }
-            }
-            item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Evaluaciones (${evaluations.size})", color = AppText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text("Las evaluaciones del ramo suman el 100%. El examen final tiene una ponderación independiente.", color = AppMuted, fontSize = 12.sp)
-                    Button(onClick = { showExamDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = AppLilac)) {
-                        Text(if (storedExamSettings == null) "＋ Configurar examen final" else "Editar examen final")
-                    }
                     if (evaluations.isEmpty()) Text("O presiona + para agregar otra evaluación.", color = AppMuted, fontSize = 13.sp)
                 }
             }
-            item { ExamCalculatorCard(currentAverage, examSettings, target ?: 4.0, requiredExam, finalWithExam) { showExamDialog = true } }
+            item { ExamCalculatorCard(currentAverage, examSettings, targetText, { targetText = it }, target ?: 4.0, requiredExam, finalWithExam) { showExamDialog = true } }
             items(evaluations, key = { it.id }) { evaluation ->
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -263,14 +235,14 @@ private fun formatNumber(value: Double): String = String.format(Locale("es", "CL
 private fun formatGrade(value: Double): String = String.format(Locale("es", "CL"), "%.1f", value)
 
 @Composable
-private fun ExamCalculatorCard(courseAverage: Double?, settings: ExamSettings, targetGrade: Double, requiredGrade: Double?, finalGrade: Double?, onConfigure: () -> Unit) {
+private fun ExamCalculatorCard(courseAverage: Double?, settings: ExamSettings, targetText: String, onTargetChange: (String) -> Unit, targetGrade: Double, requiredGrade: Double?, finalGrade: Double?, onConfigure: () -> Unit) {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("Examen final", color = AppText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Text("La ponderación del examen es independiente del 100% de las evaluaciones del ramo.", color = AppMuted, fontSize = 12.sp)
             SummaryLine("Promedio del ramo", courseAverage?.let { formatGrade(it) } ?: "Registra notas primero")
             SummaryLine("Ponderación del examen", "${formatNumber(settings.examWeight)}%")
-            SummaryLine("Nota objetivo final", formatGrade(targetGrade))
+            OutlinedTextField(value = targetText, onValueChange = onTargetChange, label = { Text("Nota objetivo final") }, supportingText = { Text("Mínimo predeterminado: 4,0. Puedes cambiarlo.") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             when {
                 courseAverage == null -> Text("Agrega notas a las evaluaciones del ramo para calcular el examen.", color = AppMuted, fontSize = 13.sp)
                 settings.examGrade != null -> {
