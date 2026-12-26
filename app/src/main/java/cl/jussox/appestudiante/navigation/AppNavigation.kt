@@ -76,7 +76,12 @@ fun AppNavigation() {
             )
         } else {
             when (selectedTab) {
-                0 -> HomeScreen(\n                    contentPadding = padding,\n                    onOpenSubjects = { selectedTab = 1 },\n                    onOpenCalendar = { selectedTab = 2 },\n                    onOpenReminders = { selectedTab = 3 }\n                )
+                0 -> HomeScreen(
+                    contentPadding = padding,
+                    onOpenSubjects = { selectedTab = 1 },
+                    onOpenCalendar = { selectedTab = 2 },
+                    onOpenReminders = { selectedTab = 3 }
+                )
                 1 -> SubjectsScreen(padding, onOpenSubject = { openedSubject = it })
                 2 -> CalendarScreen(padding)
                 else -> RemindersScreen(padding)
