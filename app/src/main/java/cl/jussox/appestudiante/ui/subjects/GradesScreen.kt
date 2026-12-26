@@ -148,8 +148,7 @@ fun GradesScreen(subjectId: Long) {
                             required != null && required > 7.0 -> Text("Necesitarías ${formatGrade(required)} de promedio en lo pendiente. No alcanza con la escala máxima de 7,0.", color = AppMuted)
                             required != null && required < 1.0 -> Text("Ya tienes el objetivo asegurado, incluso con un 1,0 en lo pendiente.", color = AppLilac)
                             else -> Text(
-                                if (onlyPendingIsExam) "Para alcanzar la nota ${formatGrade(target ?: 4.0)}, necesitas ${formatGrade(required ?: 0.0)} en el examen."
-                                else "Necesitas aproximadamente ${formatGrade(required ?: 0.0)} de promedio en el ${formatNumber(remainingWeight)}% pendiente.",
+                                "Necesitas aproximadamente ${formatGrade(required ?: 0.0)} de promedio en el ${formatNumber(remainingWeight)}% de evaluaciones pendientes.",
                                 color = AppLilac, fontWeight = FontWeight.SemiBold
                             )
                         }
