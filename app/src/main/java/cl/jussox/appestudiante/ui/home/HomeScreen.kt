@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.MenuBook
@@ -37,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cl.jussox.appestudiante.data.local.AppDatabase
+import cl.jussox.appestudiante.data.preferences.AppPreferences
+import cl.jussox.appestudiante.data.preferences.SettingsDataStore
 import cl.jussox.appestudiante.data.local.entity.AcademicEventEntity
 import cl.jussox.appestudiante.data.local.entity.SubjectEntity
 import cl.jussox.appestudiante.ui.components.EmptyStateCard
@@ -61,6 +65,7 @@ fun HomeScreen(
     val context = LocalContext.current
     val database = androidx.compose.runtime.remember { AppDatabase.getInstance(context) }
     val subjects by database.subjectDao().observeAll().collectAsState(initial = emptyList())
+    val preferences by SettingsDataStore.observe(context).collectAsState(initial = AppPreferences())
     val events by database.academicEventDao().observeAll().collectAsState(initial = emptyList())
     val today = LocalDate.now()
     val upcoming = events.filter {
@@ -83,7 +88,7 @@ fun HomeScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("¡Hola! 👋", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = AppText)
+                Text(if (preferences.profileName.isBlank()) "¡Hola! 👋" else "¡Hola, ${preferences.profileName}! 👋", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = AppText)
                 Text("Tu espacio académico", color = AppMuted, fontSize = 13.sp)
                 Text(
                     today.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale("es", "CL")))
@@ -99,6 +104,21 @@ fun HomeScreen(
                     SummaryTile("Pruebas", tests.toString(), Icons.Default.Assignment, Modifier.weight(1f).clickable(onClick = onOpenCalendar))
                     SummaryTile("Entregas", deliveries.toString(), Icons.Default.EventAvailable, Modifier.weight(1f).clickable(onClick = onOpenCalendar))
                     SummaryTile("Avisos", reminders.toString(), Icons.Default.Notifications, Modifier.weight(1f).clickable(onClick = onOpenReminders))
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Accesos rápidos", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = AppText)
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    SummaryTile("Asignaturas", "Abrir", Icons.Default.MenuBook, Modifier.weight(1f).clickable(onClick = onOpenSubjects))
+                    SummaryTile("Calendario", "Ver", Icons.Default.CalendarMonth, Modifier.weight(1f).clickable(onClick = onOpenCalendar))
+                    SummaryTile("Avisos", "Ver", Icons.Default.Notifications, Modifier.weight(1f).clickable(onClick = onOpenReminders))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    SummaryTile("Notas", "Revisar", Icons.Default.Assignment, Modifier.weight(1f).clickable(onClick = onOpenSubjects))
+                    SummaryTile("Asistencia", "Revisar", Icons.Default.Person, Modifier.weight(1f).clickable(onClick = onOpenSubjects))
+                    SummaryTile("Materiales", "Abrir", Icons.Default.FolderOpen, Modifier.weight(1f).clickable(onClick = onOpenSubjects))
                 }
             }
         }
