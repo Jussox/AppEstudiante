@@ -43,6 +43,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.jussox.appestudiante.data.local.AppDatabase
 import cl.jussox.appestudiante.data.repository.EvaluationRepositoryImpl
 import cl.jussox.appestudiante.domain.model.Evaluation
+import cl.jussox.appestudiante.domain.model.ExamSettings
+import cl.jussox.appestudiante.data.repository.ExamSettingsRepositoryImpl
+import cl.jussox.appestudiante.domain.usecase.ObserveExamSettingsUseCase
+import cl.jussox.appestudiante.domain.usecase.SaveExamSettingsUseCase
 import cl.jussox.appestudiante.domain.usecase.DeleteEvaluationUseCase
 import cl.jussox.appestudiante.domain.usecase.ObserveEvaluationsUseCase
 import cl.jussox.appestudiante.domain.usecase.SaveEvaluationUseCase
@@ -68,6 +72,12 @@ fun GradesScreen(subjectId: Long) {
     }
     val vm: EvaluationsViewModel = viewModel(key = "grades-$subjectId", factory = factory)
     val evaluations by vm.evaluations.collectAsState()
+    val examRepository = remember { ExamSettingsRepositoryImpl(AppDatabase.getInstance(context).examSettingsDao()) }
+    val examFactory = remember(examRepository, subjectId) { ExamSettingsViewModelFactory(subjectId, ObserveExamSettingsUseCase(examRepository), SaveExamSettingsUseCase(examRepository)) }
+    val examVm: ExamSettingsViewModel = viewModel(key = "exam-settings-$subjectId", factory = examFactory)
+    val storedExamSettings by examVm.settings.collectAsState()
+    val examSettings = storedExamSettings ?: ExamSettings(subjectId)
+    var showExamDialog by remember { mutableStateOf(false) }
     var showForm by remember { mutableStateOf(false) }
     var presetEvaluationName by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Evaluation?>(null) }
@@ -80,10 +90,11 @@ fun GradesScreen(subjectId: Long) {
     val weightedPoints = graded.sumOf { it.grade!! * it.weight }
     val currentAverage = if (completedWeight > 0.0) weightedPoints / completedWeight else null
     val remainingWeight = (100.0 - completedWeight).coerceAtLeast(0.0)
-    val pendingEvaluations = evaluations.filter { it.grade == null }
-    val onlyPendingIsExam = pendingEvaluations.size == 1 && pendingEvaluations.first().name.contains("examen", ignoreCase = true)
     val target = targetText.replace(",", ".").toDoubleOrNull()
     val required = if (target != null && remainingWeight > 0.0001) (target * 100.0 - weightedPoints) / remainingWeight else null
+    val examFraction = examSettings.examWeight / 100.0
+    val requiredExam = if (target != null && currentAverage != null && examFraction > 0.0) (target - currentAverage * (1.0 - examFraction)) / examFraction else null
+    val finalWithExam = if (currentAverage != null && examSettings.examGrade != null) currentAverage * (1.0 - examFraction) + examSettings.examGrade * examFraction else null
 
     Scaffold(
         containerColor = AppBackground,
@@ -132,10 +143,7 @@ fun GradesScreen(subjectId: Long) {
                         )
                         when {
                             totalWeight > 100.0001 -> Text("Ajusta las ponderaciones para poder calcular.", color = AppMuted)
-                            remainingWeight <= 0.0001 -> Text(
-                                if (currentAverage != null && currentAverage >= (target ?: 4.0)) "Objetivo alcanzado con las evaluaciones registradas." else "Ya no queda ponderación pendiente. Revisa las notas ingresadas.",
-                                color = AppLilac
-                            )
+                            remainingWeight <= 0.0001 -> Text("Promedio del ramo: ${currentAverage?.let { formatGrade(it) } ?: "—"}. El examen se calcula por separado abajo.", color = AppLilac)
                             target == null || target !in 1.0..7.0 -> Text("Ingresa una nota objetivo entre 1,0 y 7,0.", color = AppMuted)
                             required != null && required > 7.0 -> Text("Necesitarías ${formatGrade(required)} de promedio en lo pendiente. No alcanza con la escala máxima de 7,0.", color = AppMuted)
                             required != null && required < 1.0 -> Text("Ya tienes el objetivo asegurado, incluso con un 1,0 en lo pendiente.", color = AppLilac)
@@ -151,14 +159,14 @@ fun GradesScreen(subjectId: Long) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Evaluaciones (${evaluations.size})", color = AppText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Text("Puedes agregar un examen, presentación, entrega o cualquier otra evaluación. Todas comparten la ponderación final del 100%.", color = AppMuted, fontSize = 12.sp)
-                    Button(
-                        onClick = { editing = null; presetEvaluationName = "Examen"; showForm = true },
-                        colors = ButtonDefaults.buttonColors(containerColor = AppLilac)
-                    ) { Text("＋ Agregar examen") }
+                    Text("Las evaluaciones del ramo suman el 100%. El examen final tiene una ponderación independiente.", color = AppMuted, fontSize = 12.sp)
+                    Button(onClick = { showExamDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = AppLilac)) {
+                        Text(if (storedExamSettings == null) "＋ Configurar examen final" else "Editar examen final")
+                    }
                     if (evaluations.isEmpty()) Text("O presiona + para agregar otra evaluación.", color = AppMuted, fontSize = 13.sp)
                 }
             }
+            item { ExamCalculatorCard(currentAverage, examSettings, target ?: 4.0, requiredExam, finalWithExam) { showExamDialog = true } }
             items(evaluations, key = { it.id }) { evaluation ->
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -176,6 +184,9 @@ fun GradesScreen(subjectId: Long) {
         }
     }
 
+    if (showExamDialog) {
+        ExamSettingsDialog(examSettings, { showExamDialog = false }, { examVm.save(it); showExamDialog = false })
+    }
     if (showForm) {
         EvaluationFormDialog(
             initial = editing,
@@ -251,3 +262,61 @@ private fun EvaluationFormDialog(
 
 private fun formatNumber(value: Double): String = String.format(Locale("es", "CL"), "%.1f", value)
 private fun formatGrade(value: Double): String = String.format(Locale("es", "CL"), "%.1f", value)
+
+@Composable
+private fun ExamCalculatorCard(courseAverage: Double?, settings: ExamSettings, targetGrade: Double, requiredGrade: Double?, finalGrade: Double?, onConfigure: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = AppSurface)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("Examen final", color = AppText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("La ponderación del examen es independiente del 100% de las evaluaciones del ramo.", color = AppMuted, fontSize = 12.sp)
+            SummaryLine("Promedio del ramo", courseAverage?.let { formatGrade(it) } ?: "Registra notas primero")
+            SummaryLine("Ponderación del examen", "${formatNumber(settings.examWeight)}%")
+            SummaryLine("Nota objetivo final", formatGrade(targetGrade))
+            when {
+                courseAverage == null -> Text("Agrega notas a las evaluaciones del ramo para calcular el examen.", color = AppMuted, fontSize = 13.sp)
+                settings.examGrade != null -> {
+                    SummaryLine("Nota del examen", formatGrade(settings.examGrade))
+                    SummaryLine("Nota final estimada", finalGrade?.let { formatGrade(it) } ?: "—")
+                    Text(if ((finalGrade ?: 0.0) >= targetGrade) "¡Alcanzas la nota objetivo!" else "No alcanzas todavía la nota objetivo.", color = AppLilac, fontWeight = FontWeight.SemiBold)
+                }
+                requiredGrade == null -> Text("Configura una ponderación de examen mayor que 0%.", color = AppMuted)
+                requiredGrade > 7.0 -> Text("Necesitarías ${formatGrade(requiredGrade)} en el examen. No es posible con la escala máxima de 7,0.", color = AppMuted, fontWeight = FontWeight.SemiBold)
+                requiredGrade <= 1.0 -> Text("Ya tienes el objetivo asegurado incluso con un 1,0 en el examen.", color = AppLilac, fontWeight = FontWeight.SemiBold)
+                else -> Text("Para alcanzar un ${formatGrade(targetGrade)} final, necesitas un ${formatGrade(requiredGrade)} en el examen.", color = AppLilac, fontWeight = FontWeight.Bold)
+            }
+            Button(onClick = onConfigure, colors = ButtonDefaults.buttonColors(containerColor = AppLilac)) { Text(if (settings.examGrade == null) "Configurar examen" else "Editar examen") }
+        }
+    }
+}
+
+@Composable
+private fun ExamSettingsDialog(initial: ExamSettings, onDismiss: () -> Unit, onSave: (ExamSettings) -> Unit) {
+    var weightText by remember(initial) { mutableStateOf(initial.examWeight.toString().replace(".", ",")) }
+    var gradeText by remember(initial) { mutableStateOf(initial.examGrade?.toString()?.replace(".", ",").orEmpty()) }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Configurar examen final") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Este porcentaje es independiente del 100% de las evaluaciones del ramo.", color = AppMuted, fontSize = 12.sp)
+                OutlinedTextField(weightText, { weightText = it; error = "" }, label = { Text("Ponderación del examen (%)") }, singleLine = true)
+                OutlinedTextField(gradeText, { gradeText = it; error = "" }, label = { Text("Nota del examen (opcional)") }, supportingText = { Text("Déjala vacía hasta rendirlo.") }, singleLine = true)
+                if (error.isNotBlank()) Text(error, color = androidx.compose.material3.MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val weight = weightText.replace(",", ".").toDoubleOrNull()
+                val grade = if (gradeText.isBlank()) null else gradeText.replace(",", ".").toDoubleOrNull()
+                error = when {
+                    weight == null || weight <= 0.0 || weight > 100.0 -> "La ponderación debe estar entre 0 y 100."
+                    gradeText.isNotBlank() && (grade == null || grade !in 1.0..7.0) -> "La nota debe estar entre 1,0 y 7,0."
+                    else -> ""
+                }
+                if (error.isBlank()) onSave(ExamSettings(initial.subjectId, weight!!, grade, initial.targetFinalGrade))
+            }, colors = ButtonDefaults.buttonColors(containerColor = AppLilac)) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}
